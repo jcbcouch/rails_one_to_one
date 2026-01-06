@@ -1,0 +1,67 @@
+In this tutorial we will create two entities that have a one-to-one relationship. We will use the User and Profile example to demonstrate this relationship.
+
+A one-to-one relationship in database design represents a direct association where each record in one table is linked to exactly one record in another table, and vice versa. This relationship is perfect for scenarios where you want to separate concerns while maintaining a tight connection between two entities. The User and Profile example is ideal because it demonstrates this principle beautifully: every user needs exactly one profile to store personal information like bio, avatar, and preferences, while each profile belongs to exactly one user. This separation allows the User model to focus on authentication and core user management, while the Profile model handles the supplementary personal details that might change more frequently or require different validation rules.
+
+Now let's generate the actual models and migrations using Rails generators. Run these commands in your terminal: 
+rails generate model User email:string password_digest:string
+rails generate model Profile bio:text avatar:string user:references
+ The first command creates a User model with an email field for login and a password_digest field that works with Rails' built-in authentication helpers. The second command creates a Profile model with a bio field for text descriptions, an avatar field for profile images, and importantly, the `user:references` parameter which automatically adds a user_id foreign key column and creates the proper database index. These generators will create both the model files in app/models/ and migration files in db/migrate/ that we'll need to run to create our database tables.
+
+ After running the generators, let's examine the generated model files and set up the one-to-one association. The Profile model already contains the `belongs_to :user` association that was automatically added by the generator when we specified `user:references`:
+
+class Profile < ApplicationRecord
+  belongs_to :user
+end
+
+This tells Rails that each profile record belongs to a single user record. However, we need to add the corresponding `has_one` association to the User model to complete the one-to-one relationship. The User model currently looks like this:
+
+class User < ApplicationRecord
+end
+
+We need to add `has_one :profile, dependent: :destroy` to establish the relationship and ensure that when a user is deleted, their associated profile is also automatically removed from the database.
+
+class User < ApplicationRecord
+  has_one :profile, dependent: :destroy
+end
+
+Now that our models are properly configured with the one-to-one associations, we need to run the database migrations to create the actual tables. Execute `rails db:migrate` in your terminal. This command reads all pending migration files in the db/migrate/ directory and executes them to modify your database schema. Let's examine our two migration files:
+
+class CreateUsers < ActiveRecord::Migration[8.1]
+  def change
+    create_table :users do |t|
+      t.string :email
+      t.string :password_digest
+      t.timestamps
+    end
+  end
+end
+
+class CreateProfiles < ActiveRecord::Migration[8.1]
+  def change
+    create_table :profiles do |t|
+      t.text :bio
+      t.string :avatar
+      t.references :user, null: false, foreign_key: true
+      t.timestamps
+    end
+  end
+end
+
+The users migration creates a users table with email and password_digest columns, plus timestamp columns. The profiles migration creates a profiles table with bio and avatar columns, and importantly includes `t.references :user, null: false, foreign_key: true` which adds the user_id foreign key column, ensures it cannot be null, and creates the database constraint that enforces the relationship between the two tables.
+
+Now that our database tables are created, let's test our one-to-one relationship using the Rails console. Start the console with `rails console` and try these commands:
+
+# Create a user
+user = User.create(email: "test@example.com", password_digest: "hashed_password")
+
+# Create a profile for that user
+profile = Profile.create(bio: "Rails developer", avatar: "avatar.jpg", user: user)
+
+# Test the associations
+puts user.profile.bio  # Should output "Rails developer"
+puts profile.user.email # Should output "test@example.com"
+
+# Verify the one-to-one relationship
+puts user.profile == profile  # Should return true
+
+To exit the Rails console when you're finished testing, simply type `exit` and press Enter.
